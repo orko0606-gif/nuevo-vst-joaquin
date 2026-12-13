@@ -1,0 +1,39 @@
+name: Build VariMu by Joaquin Bonilla VST3
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          $v2 = Get-ChildItem -Recurse -Filter "CMakeLists.txt" | Where-Object {
+            (Get-Content $_.FullName -Raw) -match "VariMuJoaquinBonilla"
+          } | Select-Object -First 1
+
+          if (-not $v2) {
+            Write-Host "Archivos encontrados en el repositorio:"
+            Get-ChildItem -Recurse -Depth 2 | Select-Object FullName
+            throw "No se encontro el CMakeLists.txt de la v2 (VariMuJoaquinBonilla). Revisa si subiste el .zip sin descomprimir."
+          }
+
+          $src = $v2.DirectoryName
+          Write-Host "Compilando v2 desde: $src"
+          cmake -S $src -B build -A x64
+
+      - name: Build VST3 (Release)
+        run: cmake --build build --config Release --target VariMuJoaquinBonilla_VST3 --parallel
+
+      - name: Upload Windows VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VariMu-by-Joaquin-Bonilla-v2-Windows-VST3
+          path: build/*_artefacts/**/VST3/*.vst3
